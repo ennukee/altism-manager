@@ -1,13 +1,20 @@
-## Interface: 120100
+## Interface: 120100, 16001
 ## Title: Altism Manager
 ## Category: Altism
 ## Author: ennukee
 ## Version: 1.6.5
 ## Notes: Basic alt currency and lockout manager
-## SavedVariables: AltismManagerDB
+## SavedVariables: AltismManagerDB, AltismManagerForeverDB
 
-embeds.xml
+embeds.xml [AllowLoadGameType standard]
+Retail\constants.lua [AllowLoadGameType standard]
+Retail\AltismManager.lua [AllowLoadGameType standard]
+Retail\config.lua [AllowLoadGameType standard]
 
-constants.lua
-AltismManager.lua
-config.lua
+Forever\constants.lua [AllowLoadGameType forever, camelot][ExcludeLoadGameType standard, classic]
+Forever\config.lua [AllowLoadGameType forever, camelot][ExcludeLoadGameType standard, classic]
+Forever\GearData.lua [AllowLoadGameType forever, camelot][ExcludeLoadGameType standard, classic]
+Forever\GearDialog.lua [AllowLoadGameType forever, camelot][ExcludeLoadGameType standard, classic]
+Forever\ReminderDialog.lua [AllowLoadGameType forever, camelot][ExcludeLoadGameType standard, classic]
+Forever\SettingsDialog.lua [AllowLoadGameType forever, camelot][ExcludeLoadGameType standard, classic]
+Forever\AltismManager.lua [AllowLoadGameType forever, camelot][ExcludeLoadGameType standard, classic]

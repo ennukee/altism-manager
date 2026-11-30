@@ -499,6 +499,7 @@ local function UpdateMinimapButtonPosition()
 end
 
 -- Save minimap button position and visibility to the saved variables
+local minimapButtonBroker
 local function SaveMinimapButtonPosition()
     if not AltismManagerDB then
         AltismManagerDB = {}
@@ -506,8 +507,89 @@ local function SaveMinimapButtonPosition()
     if not AltismManagerDB.minimapButton then
         AltismManagerDB.minimapButton = {}
     end
+    if minimapButtonBroker then
+        local iconSettings = AltismManagerDB.minimapButton
+        if iconSettings.minimapPos then
+            iconSettings.angle = math.rad(iconSettings.minimapPos)
+        end
+        iconSettings.hidden = iconSettings.hide == true
+        return
+    end
     AltismManagerDB.minimapButton.angle = minimapButton.angle
     AltismManagerDB.minimapButton.hidden = not minimapButton:IsShown() -- Save visibility state
+end
+
+local function RegisterMinimapDataBrokerButton()
+    if not LibStub or not AltismManagerDB then
+        return
+    end
+
+    local dataBroker = LibStub("LibDataBroker-1.1", true)
+    local dbIcon = LibStub("LibDBIcon-1.0", true)
+    if not dataBroker or not dbIcon then
+        return
+    end
+
+    AltismManagerDB.minimapButton = AltismManagerDB.minimapButton or {}
+    local iconSettings = AltismManagerDB.minimapButton
+    if iconSettings.minimapPos == nil then
+        iconSettings.minimapPos = math.deg(iconSettings.angle or math.rad(45))
+    end
+    if iconSettings.hide == nil then
+        iconSettings.hide = iconSettings.hidden == true
+    end
+
+    local dataObject = dataBroker:GetDataObjectByName(addonName)
+    if not dataObject then
+        dataObject = dataBroker:NewDataObject(addonName, {
+            type = "launcher",
+            text = "Altism Manager",
+            icon = "Interface\\Icons\\achievement_guildperk_everybodysfriend",
+            OnClick = function(_, button)
+                if button == "RightButton" then
+                    if AltismManager.settingsCategory then
+                        Settings.OpenToCategory(AltismManager.settingsCategory.ID)
+                    end
+                elseif AltismManager.main_frame:IsShown() then
+                    AltismManager:HideInterface()
+                else
+                    AltismManager:ShowInterface()
+                end
+            end,
+            OnTooltipShow = function(tooltip)
+                tooltip:AddLine("Altism Manager")
+                tooltip:AddLine("Left-click to toggle the roster")
+                tooltip:AddLine("Right-click to open settings")
+            end,
+        })
+    end
+
+    if not dbIcon:IsRegistered(addonName) then
+        dbIcon:Register(addonName, dataObject, iconSettings)
+    else
+        dbIcon:Refresh(addonName, iconSettings)
+    end
+    minimapButtonBroker = dbIcon
+    minimapButton:Hide()
+end
+
+local function ToggleMinimapButtonVisibility()
+    if minimapButtonBroker then
+        local iconSettings = AltismManagerDB.minimapButton
+        iconSettings.hide = not iconSettings.hide
+        if iconSettings.hide then
+            minimapButtonBroker:Hide(addonName)
+        else
+            minimapButtonBroker:Show(addonName)
+        end
+        iconSettings.hidden = iconSettings.hide
+    elseif minimapButton:IsShown() then
+        minimapButton:Hide()
+        SaveMinimapButtonPosition()
+    else
+        minimapButton:Show()
+        SaveMinimapButtonPosition()
+    end
 end
 
 -- Load minimap button position and visibility from the saved variables
@@ -534,19 +616,6 @@ end
 local dragging = false
 local startX, startY
 local startAngle
-
--- Function to toggle button visibility
-local function ToggleMinimapButtonVisibility()
-    if minimapButton:IsShown() then
-        minimapButton:Hide()
-        print("[Alt Manager]: Minimap button hidden")
-    else
-        minimapButton:Show()
-        print("[Alt Manager]: Minimap button shown")
-    end
-    -- Save visibility state after toggling
-    SaveMinimapButtonPosition()
-end
 
 -- Set up the minimap button dragging functionality
 local mouseDownTime = nil;
@@ -633,9 +702,18 @@ end)
 -- Register event to load and save the minimap position
 minimapButton:RegisterEvent("PLAYER_LOGIN")
 minimapButton:RegisterEvent("PLAYER_LOGOUT")
-minimapButton:SetScript("OnEvent", function(self, event)
-    if event == "PLAYER_LOGIN" then
+minimapButton:RegisterEvent("ADDON_LOADED")
+minimapButton:SetScript("OnEvent", function(self, event, loadedAddonName)
+    if event == "ADDON_LOADED" then
+        if loadedAddonName == addonName then
+            LoadMinimapButtonPosition()
+        end
+        if AltismManagerDB then
+            RegisterMinimapDataBrokerButton()
+        end
+    elseif event == "PLAYER_LOGIN" then
         LoadMinimapButtonPosition()
+        RegisterMinimapDataBrokerButton()
     elseif event == "PLAYER_LOGOUT" then
         SaveMinimapButtonPosition()
     end
@@ -3031,19 +3109,7 @@ function SlashCmdList.ALTMANAGER(cmd, editbox)
 	elseif rqst == "remove" then
 			AltismManager:RemoveCharactersByName(arg)
 	elseif rqst == "mm" then
-			if minimapButton then
-					if minimapButton:IsShown() then
-							minimapButton:Hide()
-							print("[Alt Manager]: Minimap button hidden.")
-					else
-							minimapButton:Show()
-							-- Save the state to the saved variables
-							SaveMinimapButtonPosition()
-							print("[Alt Manager]: Minimap button is now visible.")
-					end
-			else
-					print("[Alt Manager]: Minimap button is not initialized.")
-			end
+			ToggleMinimapButtonVisibility()
 	else
 			AltismManager:ShowInterface()
 	end
