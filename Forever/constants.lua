@@ -24,6 +24,7 @@ local C = {
         spells = {
             mooncloth = 18560,
             transmuteArcanite = 17187,
+            saltShaker = 19566,
             dedicatedStudy = 1225469,
         },
         items = {
@@ -49,6 +50,7 @@ C.professionCooldowns = {
         name = "Mooncloth",
         spellID = C.ids.spells.mooncloth,
         professionID = C.ids.professions.tailoring,
+        minProfessionRank = 230,
         opensProfession = true,
         reagents = {
             { itemID = 14256, quantity = 2 },
@@ -58,6 +60,7 @@ C.professionCooldowns = {
         name = "Transmute: Arcanite",
         spellID = C.ids.spells.transmuteArcanite,
         professionID = C.ids.professions.alchemy,
+        minProfessionRank = 275,
         opensProfession = true,
         reagents = {
             { itemID = 12359, quantity = 1 },
@@ -68,8 +71,10 @@ C.professionCooldowns = {
     {
         name = "Salt Shaker",
         itemID = C.ids.items.saltShaker,
+        useSpellID = C.ids.spells.saltShaker,
         maxCooldownSeconds = 3 * 24 * 60 * 60,
         professionID = C.ids.professions.leatherworking,
+        minProfessionRank = 250,
         reagents = {
             { itemID = 8150, quantity = 1 },
         },

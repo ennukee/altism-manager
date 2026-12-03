@@ -452,6 +452,20 @@ local function GetCurrentProfessions()
     return professions
 end
 
+local function HasProfession(character, professionID, minRank)
+    if not professionID then
+        return true
+    end
+
+    for _, profession in ipairs(character.professions or {}) do
+        if profession.skillLineID == professionID then
+            return not minRank or (profession.rank and profession.rank >= minRank) or false
+        end
+    end
+
+    return false
+end
+
 local function GetLegacyCharacterKey(name, realm)
     return string.format("%s-%s", realm, name)
 end
@@ -495,7 +509,7 @@ end
 
 local function GetCooldownRemaining(startTime, duration)
     local uptime = GetTime()
-    if startTime < uptime then
+    if startTime <= uptime then
         return startTime + duration - uptime
     end
 
@@ -539,7 +553,7 @@ local function CaptureCooldowns(character)
         if stored and stored.endTime then
             character.cooldownEndTimes[key] = stored.endTime
         end
-        if cooldown.itemID then
+        if cooldown.itemID and HasProfession(character, cooldown.professionID, cooldown.minProfessionRank) then
             local maxDuration = cooldown.maxCooldownSeconds
             if maxDuration and stored and stored.endTime > time() + maxDuration then
                 character.cooldowns[key] = nil
@@ -679,6 +693,9 @@ local function CaptureCharacter(captureEvent, changedSlot, hasItem)
         or captureEvent == "DELAYED_LOGIN_FINAL"
         or captureEvent == "SPELL_UPDATE_COOLDOWN"
         or captureEvent == "BAG_UPDATE_COOLDOWN"
+        or captureEvent == "SKILL_LINES_CHANGED"
+        or captureEvent == "TRADE_SKILL_LIST_UPDATE"
+        or captureEvent == "PROFESSION_CAST"
         or captureEvent == "ADDON_RESTRICTION_STATE_CHANGED"
         or captureEvent == "PLAYER_REGEN_ENABLED"
     if refreshCooldowns and not InCombatLockdown() then
@@ -722,20 +739,6 @@ local function ScheduleLoginCapture()
             RefreshWindow()
         end
     end)
-end
-
-local function HasProfession(character, professionID)
-    if not professionID then
-        return true
-    end
-
-    for _, profession in ipairs(character.professions or {}) do
-        if profession.skillLineID == professionID then
-            return true
-        end
-    end
-
-    return false
 end
 
 local function GetRowHeight(index)
@@ -1291,7 +1294,9 @@ local function GetProfessionRows(characters)
 end
 
 local function CharacterHasCooldown(character, cooldown)
-    local hasProfession = HasProfession(character, cooldown.professionID)
+    if not HasProfession(character, cooldown.professionID, cooldown.minProfessionRank) then
+        return false
+    end
     local key = GetCooldownKey(cooldown)
     local known = cooldown.spellID
         and character.knownCooldowns
@@ -1301,9 +1306,9 @@ local function CharacterHasCooldown(character, cooldown)
         return false
     end
     if cooldown.itemID then
-        return hasProfession or stored ~= nil
+        return true
     end
-    return (hasProfession and (known or not C_SpellBook or not C_SpellBook.IsSpellKnown)) or known or stored
+    return known or not C_SpellBook or not C_SpellBook.IsSpellKnown or stored
 end
 
 UpdateReminderPopup = function(showIfNeeded)
@@ -1887,17 +1892,35 @@ eventFrame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 eventFrame:RegisterEvent("SKILL_LINES_CHANGED")
 eventFrame:RegisterEvent("SPELL_UPDATE_COOLDOWN")
 eventFrame:RegisterEvent("BAG_UPDATE_COOLDOWN")
+eventFrame:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 eventFrame:RegisterEvent("BAG_UPDATE_DELAYED")
 eventFrame:RegisterEvent("TRADE_SKILL_SHOW")
 eventFrame:RegisterEvent("TRADE_SKILL_CLOSE")
 eventFrame:RegisterEvent("TRADE_SKILL_LIST_UPDATE")
 eventFrame:RegisterEvent("ADDON_RESTRICTION_STATE_CHANGED")
 eventFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
-eventFrame:SetScript("OnEvent", function(_, event, loadedAddonName, hasItem)
-    if event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_CLOSE"
-        or event == "TRADE_SKILL_LIST_UPDATE" then
+eventFrame:SetScript("OnEvent", function(_, event, loadedAddonName, hasItem, spellID)
+    if event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_CLOSE" then
         if frame:IsShown() then
             UpdateCooldownTimers()
+        end
+        return
+    end
+    if event == "UNIT_SPELLCAST_SUCCEEDED" then
+        if not currentPlayerKey or InCombatLockdown()
+            or (issecretvalue and issecretvalue(spellID)) or not spellID then
+            return
+        end
+        for _, cooldown in ipairs(C.professionCooldowns) do
+            if spellID == cooldown.spellID or spellID == cooldown.useSpellID then
+                C_Timer.After(0.5, function()
+                    CaptureCharacter("PROFESSION_CAST")
+                    if frame:IsShown() then
+                        RefreshWindow()
+                    end
+                end)
+                break
+            end
         end
         return
     end
